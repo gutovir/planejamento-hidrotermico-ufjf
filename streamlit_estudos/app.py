@@ -17,6 +17,10 @@ SECOES={
     'PDDD · 2 UHEs':('pddd','PDDD',2),
     'PySDDP · histórico NEWAVE':('pysddp','PDDD',2),
 }
+PAGINAS_1DTOY = {
+    'PDDE · validação 1dtoy': 'pdde03',
+    'COBRE oficial · 1dtoy': 'cobre04',
+}
 
 
 @st.cache_data(show_spinner=False)
@@ -261,10 +265,87 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
         else:st.markdown('O PL Único resolve todos os meses simultaneamente para cada trajetória conhecida. Não há uma FCF separada nem custo após o horizonte.')
 
 
+def pacote_enviado(rotulo, chave, ajuda=None):
+    def atualizar_pacote():
+        enviado = st.session_state.get(chave)
+        if enviado is None:
+            st.session_state.pop(chave + '_retido', None)
+        else:
+            st.session_state[chave + '_retido'] = (enviado.name, enviado.getvalue())
+
+    st.file_uploader(rotulo, type=['zip'], key=chave, help=ajuda,
+                     max_upload_size=50, on_change=atualizar_pacote)
+    pacote = st.session_state.get(chave + '_retido')
+    if pacote:
+        st.caption(pacote[0])
+    return pacote[1] if pacote else None
+
+
+def abrir_resultados_1dtoy(slug):
+    from dados_pdde_cobre import (
+        carregar_cobre_oficial, carregar_validacao_pdde, zip_cobre_local, zip_validacao_local,
+    )
+    from pagina_cobre import render_cobre_oficial
+    from pagina_pdde import exibir_tabela, render_validacao_pdde
+
+    pdde = slug == 'pdde03'
+    with st.sidebar:
+        origem = seletor('Origem dos resultados', ['Arquivos do projeto', 'Enviar ZIP'], key=slug + '_origem')
+        enviado = None
+        if origem == 'Enviar ZIP':
+            if pdde:
+                enviado = pacote_enviado('Resultados_PDDE_03 (.zip)', 'pdde03_zip',
+                                         'Use o ZIP de exportação do aplicativo ou compacte os CSVs do notebook 03.')
+            else:
+                enviado = pacote_enviado('cobre-1dtoy.zip', 'cobre04_zip',
+                                         'Use o ZIP oficial exportado pelo notebook 04.')
+        oficial_enviado = None
+        if pdde and origem == 'Enviar ZIP':
+            oficial_enviado = pacote_enviado('Detalhamento COBRE 04 (.zip)', 'pdde03_zip_cobre',
+                                            'Opcional. Permite comparar o despacho quando os dois arquivos têm as mesmas trajetórias.')
+
+    if origem == 'Enviar ZIP' and enviado is None:
+        st.info('Envie o ZIP da execução no menu lateral para abrir os resultados.')
+        return
+    try:
+        with st.spinner('Lendo os resultados da execução…'):
+            if pdde:
+                pacote = enviado if enviado is not None else zip_validacao_local()
+                dados = carregar_validacao_pdde(pacote)
+            else:
+                pacote = enviado if enviado is not None else zip_cobre_local()
+                dados = carregar_cobre_oficial(pacote)
+    except FileNotFoundError:
+        st.info('Os resultados deste estudo estão disponíveis pela opção **Enviar ZIP** no menu lateral.')
+        return
+    except (OSError, ValueError, KeyError) as erro:
+        st.error('Não foi possível ler esta execução. ' + str(erro))
+        return
+
+    if pdde:
+        oficial = None
+        if oficial_enviado is not None or origem == 'Arquivos do projeto':
+            try:
+                oficial = carregar_cobre_oficial(oficial_enviado)
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, KeyError) as erro:
+                st.warning('Não foi possível ler o detalhamento COBRE. ' + str(erro))
+        render_validacao_pdde(dados, oficial=oficial, zip_resultados=pacote)
+    else:
+        render_cobre_oficial(dados, tabela=exibir_tabela, zip_resultados=pacote)
+
+
 def main():
     st.set_page_config(page_title='Planejamento hidrotérmico · Estudos',page_icon='💧',layout='wide')
     st.sidebar.title('Planejamento hidrotérmico')
-    titulo=st.sidebar.radio('Laboratório',list(SECOES),key='laboratorio',on_change=guardar_menu)
+    titulo=st.sidebar.radio('Laboratório',[*SECOES, *PAGINAS_1DTOY],key='laboratorio',on_change=guardar_menu)
+    if titulo in PAGINAS_1DTOY:
+        slug = PAGINAS_1DTOY[titulo]
+        st.session_state['_prefixo_ativo'] = slug + '_'
+        st.title(titulo)
+        abrir_resultados_1dtoy(slug)
+        return
     slug,metodo,nh=SECOES[titulo]
     prefixo=slug+'_'
     st.session_state['_prefixo_ativo']=prefixo

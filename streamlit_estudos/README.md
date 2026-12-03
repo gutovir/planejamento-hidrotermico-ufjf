@@ -1,6 +1,6 @@
 # Estudos de planejamento hidrotérmico
 
-Aplicativo novo, independente do Streamlit anterior. Possui seis laboratórios com menus, parâmetros e resultados próprios:
+Aplicativo independente do Streamlit anterior, com menus e resultados próprios para cada estudo:
 
 1. PDE Didática com uma UHE.
 2. PDE Didática com duas UHEs em cascata.
@@ -8,6 +8,8 @@ Aplicativo novo, independente do Streamlit anterior. Possui seis laboratórios c
 4. PL Único em árvore completa.
 5. PDDD com duas UHEs.
 6. Histórico NEWAVE lido pelo PySDDP, resolvido por PDDD e conferido com o PL Único.
+7. PDDE · validação 1dtoy, com ótimo da árvore, ZINF, ZSUP amostral, FCF, operação, custos pareados, IC95%, CMO e auditoria.
+8. COBRE oficial · 1dtoy, com convergência, operação, aberturas, probabilidades e metadados do Novo Modelo.
 
 ## Executar
 
@@ -39,7 +41,9 @@ A árvore tem primeiro estágio conhecido e duas aberturas conjuntas por mês. O
 python -m unittest discover -p "test_*.py" -v
 ```
 
-Modelos e dados foram incorporados aos arquivos Python; a execução não depende de abrir ou executar notebooks.
+Os dois menus 1dtoy leem as execuções dos notebooks 03 e 04. A origem **Arquivos do projeto** prioriza as pastas `Resultados_PDDE_03` e `Resultados_COBRE_04` em `Materiais de estudo/9 - Cobre`. No Streamlit Cloud, ela usa os ZIPs de referência incluídos em `dados_1dtoy`. A cópia pública do COBRE tem os nomes das máquinas anonimizados nos metadados.
+
+Para consultar outra execução, selecione **Enviar ZIP**. O menu PDDE aceita o pacote baixado pelo aplicativo ou os CSVs do notebook 03 compactados. O menu COBRE aceita o `cobre-1dtoy.zip` exportado pelo notebook 04. Esse ZIP também pode detalhar a operação no menu PDDE. O painel compara os registros quando os identificadores, as afluências, os fatores de desconto e os custos coincidem.
 
 ## Hospedagem
 
@@ -53,5 +57,3 @@ Como alternativa, o Dockerfile permite hospedar a pasta em um serviço que execu
 docker build -t planejamento-estudos .
 docker run --rm -p 8503:8501 planejamento-estudos
 ```
-
-Depois de hospedado, use a opção ZIP para carregar os dados a partir de qualquer computador. Os decks não precisam estar no GitHub.
