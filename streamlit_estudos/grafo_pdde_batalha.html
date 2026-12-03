@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trajetórias da PDDE</title>
+<style>
+  body { margin: 0; background: #fff; color: #233338; font: 15px system-ui, sans-serif; }
+  main { max-width: 900px; padding: 14px 16px 8px; margin: auto; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  p { margin: 6px 0 10px; }
+  .botoes { display: flex; flex-wrap: wrap; gap: 5px; max-height: 86px; overflow: auto; padding: 3px; }
+  button { background: #f6f2ed; border: 1px solid #c8b7a7; border-radius: 5px; color: #503722;
+           padding: 4px 9px; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"], button:hover { background: #503722; color: #fff; }
+  button:focus-visible { outline: 2px solid #0b7285; outline-offset: 2px; }
+  output { display: block; min-height: 2.8em; margin: 5px 0; color: #503722; font-size: 14px; }
+  .quadro { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 560px; }
+  .trecho { stroke: #795a42; stroke-width: 1.9; opacity: .65; }
+  .focado .trecho { opacity: .17; }
+  .area-do-mouse { stroke: transparent; stroke-width: 13; pointer-events: stroke; cursor: pointer; }
+  .unidades { font-size: 13px; color: #43585f; }
+</style>
+<main>
+  <h1>Grafo de afluências da PDDE</h1>
+  <p>Passe sobre um trecho marrom ou escolha um forward para ver o percurso completo.</p>
+  <div class="botoes" role="group" aria-label="Selecionar trajetória forward"></div>
+  <output id="selecao" aria-live="polite"></output>
+  <div class="quadro"><svg id="grafo" role="img" aria-label="Grafo mensal de afluências"></svg></div>
+  <p class="unidades">Aberturas sorteadas em vermelho · Valores em hm³ por estágio</p>
+</main>
+<script>
+const dados = __DADOS_DO_GRAFO__;
+const grafo = document.querySelector("#grafo");
+const selecao = document.querySelector("#selecao");
+function elemento(pai, tipo, atributos, texto) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", tipo);
+  for (const [chave, valor] of Object.entries(atributos)) item.setAttribute(chave, valor);
+  if (texto !== undefined) item.textContent = texto;
+  pai.append(item);
+  return item;
+}
+const colunas = dados.candidatos[0].length;
+const x = c => 155 + 248 * c;
+const y = t => 63 + 86 * t;
+grafo.setAttribute("viewBox", "0 0 805 " + (y(dados.meses.length - 1) + 29));
+const fundo = elemento(grafo, "g", {});
+const ligacoes = elemento(grafo, "g", {stroke: "#c4cdd1", "stroke-width": 0.65, opacity: 0.51});
+const trechos = elemento(grafo, "g", {});
+const destaque = elemento(grafo, "g", {"pointer-events": "none"});
+const alvos = elemento(grafo, "g", {});
+const nos = elemento(grafo, "g", {});
+
+function linha(grupo, t, origem, destino, atributos) {
+  return elemento(grupo, "line", {
+    x1: x(origem), y1: y(t), x2: x(destino), y2: y(t + 1), ...atributos,
+  });
+}
+
+dados.meses.forEach((mes, t) => {
+  elemento(fundo, "rect", {
+    x: 63, y: y(t) - 25, width: 734, height: 50, rx: 5,
+    fill: t % 2 ? "#f7f4ef" : "#eff8f8",
+  });
+  elemento(fundo, "text", {x: 3, y: y(t) + 5, "font-size": 13}, (t + 1) + " · " + mes);
+  if (t + 1 === dados.meses.length) return;
+  for (let i = 0; i < colunas; i++) {
+    for (let j = 0; j < colunas; j++) linha(ligacoes, t, i, j, {});
+  }
+});
+for (let c = 0; c < colunas; c++) {
+  elemento(fundo, "text", {x: x(c), y: 18, "text-anchor": "middle", "font-size": 13},
+           dados.cenarios[c]);
+}
+
+const compartilhados = new Map();
+dados.forwards.forEach((caminho, f) => {
+  caminho.slice(0, -1).forEach((origem, t) => {
+    const destino = caminho[t + 1];
+    const chave = [t, origem, destino].join(",");
+    if (!compartilhados.has(chave)) compartilhados.set(chave, {t, origem, destino, forwards: []});
+    compartilhados.get(chave).forwards.push(f);
+  });
+});
+
+let fixo = null;
+const botoes = [];
+const nome = f => "F" + (f + 1);
+const formatarVolume = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 1});
+function mostrar(forwards) {
+  grafo.classList.toggle("focado", forwards.length > 0);
+  destaque.replaceChildren();
+  forwards.forEach(f => {
+    const caminho = dados.forwards[f];
+    elemento(destaque, "polyline", {
+      points: caminho.map((c, t) => x(c) + "," + y(t)).join(" "),
+      fill: "none", stroke: "#503722", "stroke-width": 3.5, "stroke-linejoin": "round",
+    });
+    caminho.forEach((c, t) => {
+      elemento(destaque, "circle", {
+        cx: x(c), cy: y(t), r: 28, fill: "none", stroke: "#503722", "stroke-width": 2.5,
+      });
+    });
+  });
+  if (forwards.length === 1) {
+    const f = forwards[0];
+    const valores = dados.forwards[f].map((c, t) =>
+      dados.meses[t] + " " + formatarVolume.format(dados.candidatos[t][c])
+    );
+    selecao.textContent = nome(f) + " · " + valores.join(" → ") + " hm³";
+  } else if (forwards.length > 1) {
+    selecao.textContent = "Trajetórias neste trecho · " + forwards.map(nome).join(", ");
+  } else {
+    selecao.textContent = "Todas as trajetórias sorteadas estão visíveis.";
+  }
+  botoes.forEach((botao, f) => botao.setAttribute("aria-pressed", f === fixo));
+}
+function restaurar() {
+  mostrar(fixo === null ? [] : [fixo]);
+}
+
+for (const {t, origem, destino, forwards} of compartilhados.values()) {
+  linha(trechos, t, origem, destino, {class: "trecho"});
+  const alvo = linha(alvos, t, origem, destino, {class: "area-do-mouse"});
+  alvo.addEventListener("pointerenter", () => mostrar(forwards));
+  alvo.addEventListener("pointerleave", restaurar);
+}
+
+dados.candidatos.forEach((valores, t) => valores.forEach((valor, c) => {
+  const aberto = dados.aberturas[t].includes(c);
+  const grupo = elemento(nos, "g", {});
+  elemento(grupo, "title", {}, dados.meses[t] + " · " + dados.cenarios[c] + " · " + formatarVolume.format(valor) + " hm³");
+  elemento(grupo, "circle", {
+    cx: x(c), cy: y(t), r: 24, fill: aberto ? "#b32d4e" : "#dceff0",
+    stroke: aberto ? "#8d2040" : "#738f91",
+  });
+  elemento(grupo, "text", {
+    x: x(c), y: y(t) + 4.5, "text-anchor": "middle", "font-size": 14, "font-weight": 600,
+    fill: aberto ? "#fff" : "#233338",
+  }, formatarVolume.format(valor));
+}));
+
+dados.forwards.forEach((_, f) => {
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.textContent = nome(f);
+  botao.addEventListener("pointerenter", () => mostrar([f]));
+  botao.addEventListener("pointerleave", restaurar);
+  botao.addEventListener("focus", () => mostrar([f]));
+  botao.addEventListener("blur", restaurar);
+  botao.addEventListener("click", () => {
+    fixo = fixo === f ? null : f;
+    restaurar();
+  });
+  botoes.push(botao);
+  document.querySelector(".botoes").append(botao);
+});
+restaurar();
+</script>
+</html>

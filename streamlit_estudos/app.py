@@ -21,6 +21,7 @@ PAGINAS_1DTOY = {
     'PDDE · validação 1dtoy': 'pdde03',
     'COBRE oficial · 1dtoy': 'cobre04',
 }
+PDDE_BATALHA = 'PDDE · UHE Batalha'
 
 
 @st.cache_data(show_spinner=False)
@@ -339,7 +340,15 @@ def abrir_resultados_1dtoy(slug):
 def main():
     st.set_page_config(page_title='Planejamento hidrotérmico · Estudos',page_icon='💧',layout='wide')
     st.sidebar.title('Planejamento hidrotérmico')
-    titulo=st.sidebar.radio('Laboratório',[*SECOES, *PAGINAS_1DTOY],key='laboratorio',on_change=guardar_menu)
+    titulo=st.sidebar.radio('Laboratório',[*SECOES, PDDE_BATALHA, *PAGINAS_1DTOY],
+                           key='laboratorio',on_change=guardar_menu)
+    if titulo == PDDE_BATALHA:
+        from pagina_pdde_batalha import PREFIXO, render_pdde_batalha
+
+        st.session_state['_prefixo_ativo'] = PREFIXO
+        st.title(titulo)
+        render_pdde_batalha(numero, seletor, restaurar)
+        return
     if titulo in PAGINAS_1DTOY:
         slug = PAGINAS_1DTOY[titulo]
         st.session_state['_prefixo_ativo'] = slug + '_'

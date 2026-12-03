@@ -8,8 +8,9 @@ Aplicativo independente do Streamlit anterior, com menus e resultados próprios 
 4. PL Único em árvore completa.
 5. PDDD com duas UHEs.
 6. Histórico NEWAVE lido pelo PySDDP, resolvido por PDDD e conferido com o PL Único.
-7. PDDE · validação 1dtoy, com ótimo da árvore, ZINF, ZSUP amostral, FCF, operação, custos pareados, IC95%, CMO e auditoria.
-8. COBRE oficial · 1dtoy, com convergência, operação, aberturas, probabilidades e metadados do Novo Modelo.
+7. PDDE · UHE Batalha, com aberturas e forwards interativos, convergência, FCF, despacho e resumo.
+8. PDDE · validação 1dtoy, com ótimo da árvore, ZINF, ZSUP amostral, FCF, operação, custos pareados, IC95%, CMO e auditoria.
+9. COBRE oficial · 1dtoy, com convergência, operação, aberturas, probabilidades e metadados do Novo Modelo.
 
 ## Executar
 
@@ -40,6 +41,8 @@ A árvore tem primeiro estágio conhecido e duas aberturas conjuntas por mês. O
 ```powershell
 python -m unittest discover -p "test_*.py" -v
 ```
+
+**PDDE · UHE Batalha** executa o modelo do notebook `02_PDDE_1_UHE_Batalha_2_UTEs.ipynb` com CVXOPT/GLPK e as afluências padronizadas. O caso inicial usa outubro a dezembro, 50 MW médios, três aberturas por mês, dez forwards por iteração e semente 30. A convergência usa o gap verificado durante o treino em árvores de até 81 trajetórias. A avaliação da política e a referência do PL em árvore são calculadas para até 729 trajetórias.
 
 Os dois menus 1dtoy leem as execuções dos notebooks 03 e 04. A origem **Arquivos do projeto** prioriza as pastas `Resultados_PDDE_03` e `Resultados_COBRE_04` em `Materiais de estudo/9 - Cobre`. No Streamlit Cloud, ela usa os ZIPs de referência incluídos em `dados_1dtoy`. A cópia pública do COBRE tem os nomes das máquinas anonimizados nos metadados.
 

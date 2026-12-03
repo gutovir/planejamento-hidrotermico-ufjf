@@ -46,11 +46,12 @@ def trajetoria_pl(sistema, resultado):
 
 
 def validar_trajetoria(sistema,trajetoria,cenario,atol=1e-5):
-    for t,r in enumerate(trajetoria):
+    cenarios = [cenario] * len(trajetoria) if isinstance(cenario, (int, np.integer)) else cenario
+    for t, (r, abertura) in enumerate(zip(trajetoria, cenarios, strict=True)):
         for i,u in enumerate(sistema['UHE']):
             vi=u['VI'] if t==0 else trajetoria[t-1]['vf'][i]
             montante=sum(r['vt'][j]+r['vv'][j] for j in u['Montante'])
-            saldo=vi+u['Afl'][t][cenario]+montante-r['vt'][i]-r['vv'][i]-r['vf'][i]
+            saldo=vi+u['Afl'][t][abertura]+montante-r['vt'][i]-r['vv'][i]-r['vf'][i]
             if abs(saldo)>atol or not u['Vmin']-atol<=r['vf'][i]<=u['Vmax']+atol:
                 raise RuntimeError('Balanço hídrico ou armazenamento inconsistente.')
             if not -atol<=r['vt'][i]<=u['Engol']+atol or r['vv'][i]<-atol:
@@ -238,15 +239,23 @@ def resolver_pddd(sistema, cenario, max_iteracoes, tolerancia):
     raise RuntimeError('A PDDD não convergiu. Verifique a tolerância ou aumente max_iteracoes.')
 
 def pl_unico_arvore(sistema, cenario_inicial, probabilidades):
+    """Resolve a árvore com afluência inicial conhecida ou incerta (None)."""
     meses = sistema['DGer']['Nr_Est']
     aberturas = sistema['DGer']['Nr_Cen']
     if len(probabilidades) != aberturas or any((p <= 0 for p in probabilidades)):
         raise ValueError('Informe uma probabilidade positiva por abertura.')
     if abs(sum(probabilidades) - 1) > 1e-10:
         raise ValueError('As probabilidades devem somar 1.')
-    if cenario_inicial not in range(aberturas):
+    raiz_incerta = cenario_inicial is None
+    if raiz_incerta:
+        nos = [
+            {'nome': f'R{c + 1}', 'estagio': 0, 'pai': None, 'cenario': c, 'p': p}
+            for c, p in enumerate(probabilidades)
+        ]
+    elif cenario_inicial in range(aberturas):
+        nos = [{'nome': 'R', 'estagio': 0, 'pai': None, 'cenario': cenario_inicial, 'p': 1.0}]
+    else:
         raise ValueError('Cenário inicial inválido.')
-    nos = [{'nome': 'R', 'estagio': 0, 'pai': None, 'cenario': cenario_inicial, 'p': 1.0}]
     for t in range(1, meses):
         pais = [j for j, no in enumerate(nos) if no['estagio'] == t - 1]
         for pai in pais:
@@ -282,8 +291,10 @@ def pl_unico_arvore(sistema, cenario_inicial, probabilidades):
         restricoes += [atendimento + deficit[j] == sistema['DGer']['Carga'][t], deficit[j] >= 0]
         custos.append(custo)
         fob += no['p'] * custo
-    problema = op(fob, restricoes)
-    problema.solve('dense', 'glpk')
+    # Com raiz incerta, a escala mantém os pesos equiprováveis em número de folhas.
+    objetivo = fob * (aberturas ** meses / ESCALA_SOLVER) if raiz_incerta else fob
+    problema = op(objetivo, restricoes)
+    problema.solve('sparse' if raiz_incerta else 'dense', 'glpk')
     if problema.status != 'optimal':
         raise RuntimeError('O PL não encontrou solução ótima: ' + problema.status)
     resultados = []
