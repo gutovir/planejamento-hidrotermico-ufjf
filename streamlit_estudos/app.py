@@ -231,7 +231,6 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
         for nome,grupo in df.groupby('Cenário',sort=False):metrica_monetaria(st,'Custo total · '+nome,grupo['Custo imediato (R$)'].sum())
     nomes=['Operação','Tabelas']
     if metodo=='PDE':nomes.insert(1,'Função de custo futuro')
-    if slug=='pysddp':nomes.append('Modelo')
     abas=dict(zip(nomes,st.tabs(nomes)))
     with abas['Operação']:
         for nome,grupo in df.groupby('Cenário',sort=False):
@@ -256,13 +255,6 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
                     linha={'Estágio':meses[t],'Iteração':corte['iteracao'],'b (R$)':corte['b']}
                     linha.update({u['Nome']+' (R$/hm³)':corte['a'][i] for i,u in enumerate(sistema['UHE'])});linhas.append(linha)
             if linhas:tabela(pd.DataFrame(linhas),'Cortes de suporte',slug+'_cortes')
-    if slug=='pysddp':
-        with abas['Modelo']:
-            st.markdown('**Balanço hídrico:** VF = VI + afluência local + liberações de montante − VT − VV. '
-                        '**Carga:** soma das gerações hidráulicas, térmicas e déficit. '
-                        '**Limites:** armazenamento, engolimento, capacidade térmica e não negatividade. '
-                        'As produtividades são equivalentes constantes. Volumes em hm³; geração em MW médios; custos calculados em R$.')
-            st.markdown('O forward calcula uma trajetória viável; ZSUP soma seus custos imediatos. ZINF vem do objetivo do primeiro mês. O backward constrói cortes nos estados visitados. Os volumes são contínuos e a PDDD é comparada ao PL Único. Não há pós-horizonte.')
 
 
 def pacote_enviado(rotulo, chave, ajuda=None):

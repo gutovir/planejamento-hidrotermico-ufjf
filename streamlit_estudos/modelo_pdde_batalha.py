@@ -32,7 +32,7 @@ LIMITE_AVALIACAO_ARVORE = 729
 @dataclass(frozen=True)
 class ParametrosPDDE:
     mes_inicial: int = 10
-    estagios: int = 3
+    estagios: int = 6
     aberturas: int = 3
     forwards: int = 10
     semente: int = 30
