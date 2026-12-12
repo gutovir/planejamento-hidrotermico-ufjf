@@ -334,11 +334,13 @@ def main():
     titulo=st.sidebar.radio('Laboratório',[*SECOES, PDDE_BATALHA, *PAGINAS_1DTOY],
                            key='laboratorio',on_change=guardar_menu)
     if titulo == PDDE_BATALHA:
+        from modelo_pdde_batalha import ParametrosPDDE
         from pagina_pdde_batalha import PREFIXO, render_pdde_batalha
 
         st.session_state['_prefixo_ativo'] = PREFIXO
         st.title(titulo)
-        render_pdde_batalha(numero, seletor, restaurar)
+        padrao = ParametrosPDDE(estagios=3, aberturas=2, forwards=8, semente=952)
+        render_pdde_batalha(numero, seletor, restaurar, padrao)
         return
     if titulo in PAGINAS_1DTOY:
         slug = PAGINAS_1DTOY[titulo]

@@ -22,8 +22,7 @@ PREFIXO = "pdde_batalha_"
 GRAFO = Path(__file__).with_name("grafo_pdde_batalha.html")
 
 
-def _parametros(numero, seletor, restaurar):
-    padrao = ParametrosPDDE()
+def _parametros(numero, seletor, restaurar, padrao):
     with st.sidebar:
         st.header("Parâmetros da PDDE")
         st.button("Restaurar este estudo", on_click=restaurar, args=(PREFIXO,), key=PREFIXO + "reset")
@@ -225,9 +224,9 @@ def _resumo(resultado, p, base, fonte):
         st.dataframe(termicas, hide_index=True, width="stretch")
 
 
-def render_pdde_batalha(numero, seletor, restaurar):
+def render_pdde_batalha(numero, seletor, restaurar, padrao):
     st.caption("Notebook 02 · UHE Batalha, ERB Candeias e BBF Baliza · CVXOPT/GLPK")
-    parametros, executar = _parametros(numero, seletor, restaurar)
+    parametros, executar = _parametros(numero, seletor, restaurar, padrao)
     chave = PREFIXO + "resultado"
     if executar:
         p = parametros
