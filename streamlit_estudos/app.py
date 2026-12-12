@@ -335,7 +335,7 @@ def main():
                            key='laboratorio',on_change=guardar_menu)
     if titulo == PDDE_BATALHA:
         from modelo_pdde_batalha import ParametrosPDDE
-        from pagina_pdde_batalha import PREFIXO, render_pdde_batalha
+        from pagina_batalha import PREFIXO, render_pdde_batalha
 
         st.session_state['_prefixo_ativo'] = PREFIXO
         st.title(titulo)
