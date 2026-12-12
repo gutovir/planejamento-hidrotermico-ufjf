@@ -207,7 +207,7 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
     df=resultado['tabela'];meses=sistema['Meses']
     if metodo=='Árvore':
         metrica_monetaria(st,'Custo total esperado',resultado['custo'])
-        arv,operacao,tabelas,modelo=st.tabs(['Árvore','Operação','Tabelas','Modelo'])
+        arv,operacao,tabelas=st.tabs(['Árvore','Operação','Tabelas'])
         with arv:
             st.info('Uma árvore do sistema, com uma figura por UHE. A água não se divide na bifurcação: os ramos são futuros alternativos.')
             for i in range(len(sistema['UHE'])):st.plotly_chart(g.arvore(resultado['nos'],sistema,meses,i),width='stretch')
@@ -217,7 +217,6 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
             st.plotly_chart(g.geracao(df,sistema,'Atendimento à carga por nó'),width='stretch')
             st.plotly_chart(g.custo(resultado['resumo']),width='stretch')
         with tabelas:tabela(df,'Resultados por nó',slug+'_nos')
-        with modelo:st.markdown('Um único PL minimiza a soma de **probabilidade acumulada × custo imediato** dos nós. O VI de cada nó é o VF do pai. As decisões compartilhadas pelo mesmo histórico garantem a não antecipação. O primeiro mês é conhecido e não se ramifica. Não há custo terminal após o último mês.')
         return
     if metodo=='PDDD':
         col=st.columns(4)
@@ -230,23 +229,24 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
         st.success('Convergência alcançada e custo conferido com o PL Único dos mesmos dados.')
     else:
         for nome,grupo in df.groupby('Cenário',sort=False):metrica_monetaria(st,'Custo total · '+nome,grupo['Custo imediato (R$)'].sum())
-    nomes=['Operação','Tabelas','Modelo']
+    nomes=['Operação','Tabelas']
     if metodo=='PDE':nomes.insert(1,'Função de custo futuro')
-    abas=st.tabs(nomes)
-    with abas[0]:
+    if slug=='pysddp':nomes.append('Modelo')
+    abas=dict(zip(nomes,st.tabs(nomes)))
+    with abas['Operação']:
         for nome,grupo in df.groupby('Cenário',sort=False):
             st.plotly_chart(g.geracao(grupo,sistema,'Atendimento à carga — '+nome),width='stretch')
             st.plotly_chart(g.movimentacao(grupo,sistema),width='stretch')
         st.plotly_chart(g.volumes(df,sistema),width='stretch')
         st.plotly_chart(g.custo(df),width='stretch')
     if metodo=='PDE':
-        with abas[1]:
+        with abas['Função de custo futuro']:
             t=seletor('Estágio',range(len(meses)),format_func=lambda t:meses[t],key=slug+'_fcf')
             fig,sup=g.fcf(resultado['pontos'][t],sistema,resultado['cortes'][t])
             st.plotly_chart(fig,width='stretch')
             if sup is not None:st.plotly_chart(sup,width='stretch')
             tabela(resultado['pontos'][t],'Custos amostrados',slug+'_pontos')
-    with abas[-2]:
+    with abas['Tabelas']:
         tabela(df,'Resultados mensais',slug+'_mensais')
         if metodo=='PDDD':
             tabela(resultado['historico'],'Histórico de convergência',slug+'_convergencia')
@@ -256,14 +256,13 @@ def mostrar_resultados(resultado,sistema,metodo,slug):
                     linha={'Estágio':meses[t],'Iteração':corte['iteracao'],'b (R$)':corte['b']}
                     linha.update({u['Nome']+' (R$/hm³)':corte['a'][i] for i,u in enumerate(sistema['UHE'])});linhas.append(linha)
             if linhas:tabela(pd.DataFrame(linhas),'Cortes de suporte',slug+'_cortes')
-    with abas[-1]:
-        st.markdown('**Balanço hídrico:** VF = VI + afluência local + liberações de montante − VT − VV. '
-                    '**Carga:** soma das gerações hidráulicas, térmicas e déficit. '
-                    '**Limites:** armazenamento, engolimento, capacidade térmica e não negatividade. '
-                    'As produtividades são equivalentes constantes. Volumes em hm³; geração em MW médios; custos calculados em R$.')
-        if metodo=='PDE':st.markdown('A PDE percorre os estágios de trás para frente em uma grade de volumes, com cenários conjuntos equiprováveis. Os duais geram planos de suporte ao custo esperado. O último estágio tem custo futuro zero.')
-        elif metodo=='PDDD':st.markdown('O forward calcula uma trajetória viável; ZSUP soma seus custos imediatos. ZINF vem do objetivo do primeiro mês. O backward constrói cortes nos estados visitados. Os volumes são contínuos e a PDDD é comparada ao PL Único. Não há pós-horizonte.')
-        else:st.markdown('O PL Único resolve todos os meses simultaneamente para cada trajetória conhecida. Não há uma FCF separada nem custo após o horizonte.')
+    if slug=='pysddp':
+        with abas['Modelo']:
+            st.markdown('**Balanço hídrico:** VF = VI + afluência local + liberações de montante − VT − VV. '
+                        '**Carga:** soma das gerações hidráulicas, térmicas e déficit. '
+                        '**Limites:** armazenamento, engolimento, capacidade térmica e não negatividade. '
+                        'As produtividades são equivalentes constantes. Volumes em hm³; geração em MW médios; custos calculados em R$.')
+            st.markdown('O forward calcula uma trajetória viável; ZSUP soma seus custos imediatos. ZINF vem do objetivo do primeiro mês. O backward constrói cortes nos estados visitados. Os volumes são contínuos e a PDDD é comparada ao PL Único. Não há pós-horizonte.')
 
 
 def pacote_enviado(rotulo, chave, ajuda=None):
